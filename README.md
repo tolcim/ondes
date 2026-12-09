@@ -2,7 +2,7 @@
 
 **A click-wheel music player in your browser.** Radio stations from around the world, podcasts, your own music and a few games, all driven by a click wheel just like the good old days.
 
-👉 **[Open Ondes](https://tolcim.github.io/ondes/)**
+👉 **[Open Ondes](https://tolcim.github.io/Ondes/)**
 
 ![Ondes in five case styles: Transparent (home), Aquarium (now playing), Nautilus (stations), Black (settings) and Pebble (games)](capture.png)
 
