@@ -1041,6 +1041,8 @@ const I18N = {
 "Éditeurs et radios": "Verlage und Sender",
 "Recherche d'un podcast…": "Podcast wird gesucht…",
 "Podcast suivant": "Nächster Podcast",
+"Radio au hasard": "Zufälliger Sender",
+"Recherche d'une radio…": "Sender wird gesucht…",
 "Disposition": "Layout",
 "Boutons": "Tasten",
 "Molette seule": "Nur Rad",
@@ -1301,6 +1303,8 @@ const I18N = {
 "Éditeurs et radios": "Publishers and stations",
 "Recherche d'un podcast…": "Finding a podcast…",
 "Podcast suivant": "Next podcast",
+"Radio au hasard": "Random radio",
+"Recherche d'une radio…": "Finding a station…",
 "Disposition": "Layout",
 "Boutons": "Buttons",
 "Molette seule": "Wheel only",
@@ -1567,6 +1571,8 @@ const I18N = {
 "Éditeurs et radios": "Editores y radios",
 "Recherche d'un podcast…": "Buscando un pódcast…",
 "Podcast suivant": "Siguiente pódcast",
+"Radio au hasard": "Radio al azar",
+"Recherche d'une radio…": "Buscando una radio…",
 "Disposition": "Disposición",
 "Boutons": "Botones",
 "Molette seule": "Solo rueda",
@@ -2129,6 +2135,7 @@ function rootView(){
 }
 function catsView(){
   return {kind:"menu", title:_t("Stations"), items:()=>[
+    {label:"🎲 " + _t("Radio au hasard"), action:()=>rbRandom()},
     {label:_t("Toutes les stations"), sub:true, action:()=>push(listView(_t("Toutes"), all))},
     {label:_t("Trouver une radio…"), sub:true, action:()=>push(rbGenresView())},
     {label:_t("Découvrir un pays"), sub:true, action:()=>push(countriesView())},
@@ -2237,9 +2244,9 @@ function podView(){
     {label:"🎲 " + _t("Podcast au hasard"), action:()=>podRandom()},
     {label:_t("Rechercher un podcast…"), sub:true, action:openPodSearch},
     {label:_t("Éditeurs et radios"), sub:true, action:()=>push(podPubsView())},
-    {label:_t("Pays du catalogue"), right:{t:flagOf(podCC()) + " " + podCC()}, action:()=>push(podCountryView())},
     {label:_t("Idées de thèmes"), sub:true, action:()=>push({kind:"menu", title:_t("Idées"), items:()=>POD_IDEAS_BY[LANG].map(t=>({label:t, sub:true, action:()=>push(podSearchView(t))}))})},
-    ...subs.map(p=>({label:p.name, sub:true, action:()=>push(showView(p))}))
+    ...subs.map(p=>({label:p.name, sub:true, action:()=>push(showView(p))})),
+    {label:_t("Pays du catalogue"), right:{t:flagOf(podCC()) + " " + podCC()}, action:()=>push(podCountryView())}
   ].filter(Boolean), empty:""};
 }
 function openPodSearch(){
@@ -2366,6 +2373,33 @@ async function radioApi(path){
   }
   throw new Error("radio");
 }
+// ---------- Radio au hasard (annuaire Radio Browser, monde entier) : « suivant » en tire une autre ----------
+let rbPool = [], rbBusy = false, rbHist = [];
+async function rbRandom(){
+  if(rbBusy) return; rbBusy = true;
+  try{
+    if(rbPool.length < 3){
+      toast("🎲 " + _t("Recherche d'une radio…"));
+      const d = await radioApi("stations/search?order=random&limit=60&hidebroken=true&is_https=true&lastcheckok=1").catch(()=>[]);
+      const seen = new Set(rbPool.map(x=>x.id));
+      (Array.isArray(d) ? d : []).filter(x=>x.url_resolved && !x.hls && String(x.name||"").trim()).forEach(x=>{
+        const id = "rb_" + x.stationuuid; if(seen.has(id)) return; seen.add(id);
+        const name = String(x.name).trim(), cc = (x.countrycode || "").toUpperCase();
+        let h = 0; for(const c of name) h = (h*31 + c.charCodeAt(0)) % 360;
+        rbPool.push({id, name, cat:"Annuaire", color:`hsl(${h} 50% 38%)`, url:x.url_resolved, rnd:true,
+          genre:[flagOf(cc) + " " + (cc ? countryName(cc, x.country) : ""), String(x.tags||"").split(",").filter(Boolean).slice(0,1).join("")].filter(t=>t.trim()).join(" · ") || "Radio"});
+      });
+    }
+    const s = rbPool.shift();
+    if(!s){ toast(_t("L'annuaire ne répond pas.\nVérifie ta connexion et réessaie.")); return; }
+    if(current && current.rnd) rbHist.push(current);
+    if(rbHist.length > 30) rbHist.shift();
+    playlist = null; playStation(s);
+    if(topV().kind !== "now") push(nowView()); else render();
+    toast("🎲 " + s.name);
+  } finally { rbBusy = false; }
+}
+function rbRandomPrev(){ const s = rbHist.pop(); if(!s) return false; playlist = null; playStation(s); render(); toast("🎲 " + s.name); return true; }
 function rbGenresView(){
   return {kind:"menu", title:_t("Trouver une radio"), items:()=>[
     {label:_t("Par nom…"), sub:true, action:()=>openModal({title:_t("Nom de la radio"), ok:_t("Rechercher"), fields:[{id:"rq", type:"search", ph:_t("Ex. : Nova, KEXP, lofi…"), req:true}],
@@ -2838,6 +2872,8 @@ function fail(msg){
   killHls(); clearInterval(tick);
   errMsg = msg;
   setStatus("off", "Hors ligne");
+  // mode « radio au hasard » : un flux muet, on passe à une autre
+  if(nowKind === "station" && current && current.rnd){ const c = current; setTimeout(()=>{ if(current === c) rbRandom(); }, 1500); }
 }
 function playStation(s){
   if(nowKind === "ep") savePos();
@@ -2930,6 +2966,7 @@ function step(dir){
   if(isSong()){ if(dir < 0 && audio.currentTime > 3){ try{ audio.currentTime = 0; }catch{} } else nextSong(dir < 0 ? -1 : 1); return; }
   if(nowKind === "ep" && ep && ep.rnd){ if(dir > 0 || !podRandomPrev()) podRandom(); return; }
   if(nowKind === "ep"){ seekBy(dir < 0 ? -15 : 30); toast(dir < 0 ? "−15 s" : "+30 s"); return; }
+  if(current && current.rnd){ if(dir > 0 || !rbRandomPrev()) rbRandom(); return; }
   const list = current && playlist && playlist.some(s=>s.id===current.id) ? playlist : all();
   const i = current ? list.findIndex(s=>s.id===current.id) : -1;
   if(!playlist) playlist = list;
