@@ -1043,6 +1043,7 @@ const I18N = {
 "Podcast suivant": "Nächster Podcast",
 "Radio au hasard": "Zufälliger Sender",
 "Recherche d'une radio…": "Sender wird gesucht…",
+"Radios de Noël": "Weihnachtsradios",
 "Disposition": "Layout",
 "Boutons": "Tasten",
 "Molette seule": "Nur Rad",
@@ -1305,6 +1306,7 @@ const I18N = {
 "Podcast suivant": "Next podcast",
 "Radio au hasard": "Random radio",
 "Recherche d'une radio…": "Finding a station…",
+"Radios de Noël": "Christmas radio",
 "Disposition": "Layout",
 "Boutons": "Buttons",
 "Molette seule": "Wheel only",
@@ -1573,6 +1575,7 @@ const I18N = {
 "Podcast suivant": "Siguiente pódcast",
 "Radio au hasard": "Radio al azar",
 "Recherche d'une radio…": "Buscando una radio…",
+"Radios de Noël": "Radios de Navidad",
 "Disposition": "Disposición",
 "Boutons": "Botones",
 "Molette seule": "Solo rueda",
@@ -2139,7 +2142,8 @@ function catsView(){
     {label:_t("Toutes les stations"), sub:true, action:()=>push(listView(_t("Toutes"), all))},
     {label:_t("Trouver une radio…"), sub:true, action:()=>push(rbGenresView())},
     {label:_t("Découvrir un pays"), sub:true, action:()=>push(countriesView())},
-    ...[...new Set(all().map(s=>s.cat))].map(c=>({label:_t(c), sub:true, action:()=>push(listView(_t(c), ()=>all().filter(s=>s.cat===c)))}))
+    ...[...new Set(all().map(s=>s.cat))].map(c=>({label:_t(c), sub:true, action:()=>push(listView(_t(c), ()=>all().filter(s=>s.cat===c)))})),
+    {label:"🎄 " + _t("Radios de Noël"), sub:true, action:()=>push(rbSearchView("raw", XMAS_Q, "🎄 " + _t("Radios de Noël"), "top"))}
   ]};
 }
 function listView(title, getList, empty){
@@ -2458,6 +2462,8 @@ function countryItem(c){
   const title = flagOf(c.cc) + " " + c.name;
   return {label:title, right:{t:String(c.n)}, action:()=>push(topRndMenu(title, "countrycode", c.cc))};
 }
+// Radios de Noël : étiquettes de Noël dans les principales langues, fusionnées et triées par écoutes
+const XMAS_Q = ["tag=christmas", "tag=xmas", "tag=noel", "tag=no%C3%ABl", "tag=weihnachten", "tag=navidad", "tag=natale"];
 // Régions sans code pays propre : plusieurs requêtes fusionnées (orthographes avec et sans accent)
 const QUEBEC_Q = ["countrycode=CA&state=Quebec", "countrycode=CA&state=Qu%C3%A9bec"];
 function countriesView(){
