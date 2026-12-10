@@ -1037,6 +1037,10 @@ const I18N = {
 "Par genre": "Nach Genre",
 "Recherche des genres…": "Genres werden gesucht…",
 "Aucun genre trouvé pour ce pays.": "Keine Genres für dieses Land gefunden.",
+"Podcast au hasard": "Zufälliger Podcast",
+"Éditeurs et radios": "Verlage und Sender",
+"Recherche d'un podcast…": "Podcast wird gesucht…",
+"Podcast suivant": "Nächster Podcast",
 "Disposition": "Layout",
 "Boutons": "Tasten",
 "Molette seule": "Nur Rad",
@@ -1293,6 +1297,10 @@ const I18N = {
 "Par genre": "By genre",
 "Recherche des genres…": "Finding genres…",
 "Aucun genre trouvé pour ce pays.": "No genres found for this country.",
+"Podcast au hasard": "Random podcast",
+"Éditeurs et radios": "Publishers and stations",
+"Recherche d'un podcast…": "Finding a podcast…",
+"Podcast suivant": "Next podcast",
 "Disposition": "Layout",
 "Boutons": "Buttons",
 "Molette seule": "Wheel only",
@@ -1555,6 +1563,10 @@ const I18N = {
 "Par genre": "Por género",
 "Recherche des genres…": "Buscando géneros…",
 "Aucun genre trouvé pour ce pays.": "No se encontraron géneros para este país.",
+"Podcast au hasard": "Pódcast al azar",
+"Éditeurs et radios": "Editores y radios",
+"Recherche d'un podcast…": "Buscando un pódcast…",
+"Podcast suivant": "Siguiente pódcast",
 "Disposition": "Disposición",
 "Boutons": "Botones",
 "Molette seule": "Solo rueda",
@@ -2222,7 +2234,9 @@ function podCountryView(){
 function podView(){
   return {kind:"menu", title:"Podcasts", items:()=>[
     ep && mode!=="play" && {label:_tf("Reprendre « {0} »", ep.title), action:()=>{ playEpisode(ep); push(nowView()); }},
+    {label:"🎲 " + _t("Podcast au hasard"), action:()=>podRandom()},
     {label:_t("Rechercher un podcast…"), sub:true, action:openPodSearch},
+    {label:_t("Éditeurs et radios"), sub:true, action:()=>push(podPubsView())},
     {label:_t("Pays du catalogue"), right:{t:flagOf(podCC()) + " " + podCC()}, action:()=>push(podCountryView())},
     {label:_t("Idées de thèmes"), sub:true, action:()=>push({kind:"menu", title:_t("Idées"), items:()=>POD_IDEAS_BY[LANG].map(t=>({label:t, sub:true, action:()=>push(podSearchView(t))}))})},
     ...subs.map(p=>({label:p.name, sub:true, action:()=>push(showView(p))}))
@@ -2269,8 +2283,68 @@ function showView(p){
     });
   return v;
 }
+// ---------- Éditeurs et radios, et mode découverte (podcast au hasard) ----------
+const POD_PUBS = {
+  // Radio France (France Inter, France Culture, franceinfo…) n'est pas proposé : ses podcasts sont réservés à son application
+  fr:[["ARTE Radio","ARTE Radio"],["Europe 1","Europe 1"],["RTL","RTL"],["RMC","RMC"],
+      ["Radio Nova","Nova"],["Binge Audio","Binge Audio"],["Louie Media","Louie Media"],["Nouvelles Écoutes","Nouvelles Écoutes"],["Slate.fr","Slate"],
+      ["Le Monde","Le Monde"],["Bababam","Bababam"],["Le Parisien","Le Parisien"],["L'Équipe","L'Équipe"],["NRJ","NRJ"],["Rire et Chansons","Rire et Chansons"],
+      ["INA","INA"],["Engle","Engle"],["Métamorphose","Métamorphose"],["Konbini","Konbini"],["Encore une histoire","Encore une histoire"],
+      ["Radio-Canada OHdio","Radio-Canada"],["RTBF","RTBF"],["RTS","RTS"]],
+  de:[["Deutschlandfunk","Deutschlandfunk"],["SWR","SWR"],["NDR","NDR"],["BR","Bayerischer Rundfunk"],["WDR","WDR"],["ZEIT ONLINE","ZEIT ONLINE"],["DER SPIEGEL","SPIEGEL"],["ARD","ARD"],["SRF","SRF"],["ORF","ORF"]],
+  en:[["BBC","BBC"],["NPR","NPR"],["The New York Times","New York Times"],["The Guardian","The Guardian"],["Wondery","Wondery"],["iHeartPodcasts","iHeart"],["Pushkin","Pushkin"],["PRX","PRX"],["ABC (Australia)","ABC"],["CBC","CBC"]],
+  es:[["RTVE · RNE","RNE"],["Cadena SER","Cadena SER"],["Podium Podcast","Podium"],["El País","El País"],["COPE","COPE"],["Onda Cero","Onda Cero"],["Radio Nacional (AR)","Radio Nacional"]]
+};
+const podLangOf = cc => ({FR:"fr",BE:"fr",CH:"fr",CA:"fr",DE:"de",AT:"de",ES:"es",MX:"es",AR:"es"})[cc] || "en";
+const podPubs = () => POD_PUBS[podLangOf(podCC())];
+const podFind = (term, n = 60) => jsonp(POD_API+"/search?media=podcast&entity=podcast&country="+podCC()+"&limit="+n+"&term="+encodeURIComponent(term))
+  .then(d=>(d.results||[]).map(r=>({id:r.collectionId, name:r.collectionName, author:r.artistName||"", art:r.artworkUrl600||r.artworkUrl100||""})));
+// garde les podcasts dont l'auteur correspond à l'éditeur ; sinon, tous les résultats
+const podByPub = (term, match) => podFind(term, 100).then(l=>{ const m = normTxt(match), f = l.filter(p=>normTxt(p.author).includes(m)); return f.length >= 3 ? f : l; });
+function podPubsView(){
+  return {kind:"menu", title:_t("Éditeurs et radios"), items:()=>podPubs().map(([name, match])=>({label:name, sub:true, action:()=>{
+    const v = asyncView(name, _t("Recherche…"), ()=>podByPub(name, match), list=>list.map(p=>({label:p.name, right: isSub(p.id) ? {t:"✓", c:"note"} : null, sub:true, action:()=>push(showView(p))})));
+    v.emptyMsg = _t("Aucun podcast trouvé.\nEssaie un autre mot."); push(v);
+  }}))};
+}
+const podEpisodes = p => jsonp(POD_API+"/lookup?id="+encodeURIComponent(p.id)+"&country="+podCC()+"&media=podcast&entity=podcastEpisode&limit=30").then(d=>{
+  const rs = d.results || [], s = rs.find(r=>r.kind==="podcast") || rs[0] || {};
+  const sh = {id:s.collectionId || p.id, name:s.collectionName || p.name, author:s.artistName || p.author, art:s.artworkUrl600 || s.artworkUrl100 || p.art || ""};
+  return rs.filter(r=>r.wrapperType==="podcastEpisode" && r.episodeUrl)
+    .map(r=>({url:r.episodeUrl, title:r.trackName, date:r.releaseDate, ms:r.trackTimeMillis||0, show:sh.name, showId:sh.id, author:sh.author, art:sh.art}));
+});
+const pickOne = a => a[Math.floor(Math.random() * a.length)];
+let rndBusy = false, rndHist = [];
+// tire un éditeur ou un thème au hasard, puis un podcast, puis un épisode parmi les plus récents
+async function podRandom(){
+  if(rndBusy) return; rndBusy = true;
+  toast("🎲 " + _t("Recherche d'un podcast…"));
+  try{
+    for(let tries = 0; tries < 4; tries++){
+      const useTheme = Math.random() < .35, pub = pickOne(podPubs());
+      const list = await (useTheme ? podFind(_t(pickOne(POD_IDEAS)), 50) : podByPub(pub[0], pub[1])).catch(()=>[]);
+      const fresh = list.filter(p=>!rndHist.some(e=>String(e.showId) === String(p.id)));
+      if(!fresh.length) continue;
+      const eps = await podEpisodes(pickOne(fresh)).catch(()=>[]);
+      if(!eps.length) continue;
+      const e = pickOne(eps.slice(0, 12)); e.rnd = true;
+      if(nowKind === "ep" && ep && ep.rnd) rndHist.push(ep);
+      if(rndHist.length > 30) rndHist.shift();
+      playEpisode(e);
+      if(topV().kind !== "now") push(nowView()); else render();
+      toast("🎲 " + e.show);
+      return;
+    }
+    toast(_t("L'annuaire ne répond pas.\nVérifie ta connexion et réessaie."));
+  } finally { rndBusy = false; }
+}
+function podRandomPrev(){
+  const e = rndHist.pop(); if(!e) return false;
+  playEpisode(e); render(); toast("🎲 " + e.show); return true;
+}
 function epItems(){
   return [
+    ep.rnd && {label:"🎲 " + _t("Podcast suivant"), action:()=>{ pop(); podRandom(); }},
     {label:_t("Avancer / reculer (molette)"), action:()=>{ pop(); startScrub(); }},
     {label:_t("Vitesse"), right:{t:"×"+dec(RATES[rateI])}, action:()=>{
       rateI = (rateI+1) % RATES.length; audio.playbackRate = RATES[rateI]; store.set("pod_rate", RATES[rateI]); render(); }},
@@ -2854,6 +2928,7 @@ function toggle(){
 }
 function step(dir){
   if(isSong()){ if(dir < 0 && audio.currentTime > 3){ try{ audio.currentTime = 0; }catch{} } else nextSong(dir < 0 ? -1 : 1); return; }
+  if(nowKind === "ep" && ep && ep.rnd){ if(dir > 0 || !podRandomPrev()) podRandom(); return; }
   if(nowKind === "ep"){ seekBy(dir < 0 ? -15 : 30); toast(dir < 0 ? "−15 s" : "+30 s"); return; }
   const list = current && playlist && playlist.some(s=>s.id===current.id) ? playlist : all();
   const i = current ? list.findIndex(s=>s.id===current.id) : -1;
@@ -2871,7 +2946,7 @@ audio.addEventListener("playing", ()=>{
 });
 audio.addEventListener("waiting", ()=> (current || ep || song) && setStatus("loading", "Mise en tampon…"));
 audio.addEventListener("pause", ()=>{ if(isFile() && audio.getAttribute("src") && !audio.ended){ savePos(); setStatus("paused", "En pause"); } });
-audio.addEventListener("ended", ()=>{ if(isSong()) return nextSong(1, true); if(nowKind === "ep"){ savePos(); setStatus("paused", "Épisode terminé"); } });
+audio.addEventListener("ended", ()=>{ if(isSong()) return nextSong(1, true); if(nowKind === "ep"){ savePos(); if(ep && ep.rnd) return podRandom(); setStatus("paused", "Épisode terminé"); } });
 audio.addEventListener("timeupdate", ()=>{
   if(!isFile()) return;
   updateProgress();
