@@ -2056,8 +2056,9 @@ DEFAULT_STATIONS.forEach(st=>{
   const first = String([].concat(st.url)[0] || ""), m = first.match(/somafm\.com\/([a-z0-9]+)-\d+-/);
   if(!m) return;
   const id = m[1];
-  st.url = [...["ice1","ice2","ice4","ice5","ice6"].map(h=>`https://${h}.somafm.com/${id}-128-mp3`),
-            ...["ice1","ice2","ice4"].map(h=>`https://${h}.somafm.com/${id}-128-aac`)];
+  // même ordre que la version d'origine (ice2, ice1, ice4, ice6), puis des secours en plus
+  st.url = [...["ice2","ice1","ice4","ice6","ice5"].map(h=>`https://${h}.somafm.com/${id}-128-mp3`),
+            ...["ice2","ice1","ice4"].map(h=>`https://${h}.somafm.com/${id}-128-aac`)];
   if(!st.rb) st.rb = "SomaFM " + st.name;
 });
 
@@ -2849,9 +2850,9 @@ let loadWatch = 0;
 async function loadUrl(){
   const token = ++loadToken;
   killHls();
-  // un serveur qui ne répond pas du tout ne renvoie pas d'erreur : au bout de 10 s, on essaie l'adresse suivante
+  // un serveur qui ne répond pas du tout ne renvoie pas d'erreur : au bout de 15 s, on essaie l'adresse suivante
   clearTimeout(loadWatch);
-  if(nowKind === "station") loadWatch = setTimeout(()=>{ if(token === loadToken && nowKind === "station" && mode === "loading") tryNext(); }, 10000);
+  if(nowKind === "station") loadWatch = setTimeout(()=>{ if(token === loadToken && nowKind === "station" && mode === "loading") tryNext(); }, 15000);
   const u = urlList[urlIdx];
   if(isHls(u) && !nativeHls){
     try{ await loadHlsLib(); }catch{ return fail(_t("Impossible de charger le lecteur HLS.")); }
