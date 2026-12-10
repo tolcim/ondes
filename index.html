@@ -1034,6 +1034,9 @@ const I18N = {
 "Animation de lecture": "Wiedergabe-Animation",
 "Finition": "Oberfläche",
 "Transparent": "Transparent",
+"Par genre": "Nach Genre",
+"Recherche des genres…": "Genres werden gesucht…",
+"Aucun genre trouvé pour ce pays.": "Keine Genres für dieses Land gefunden.",
 "Disposition": "Layout",
 "Boutons": "Tasten",
 "Molette seule": "Nur Rad",
@@ -1287,6 +1290,9 @@ const I18N = {
 "Aucun compte, aucun suivi, aucune publicité.": "No account, no tracking, no ads.",
 "Animation de lecture": "Playback animation",
 "Finition": "Finish",
+"Par genre": "By genre",
+"Recherche des genres…": "Finding genres…",
+"Aucun genre trouvé pour ce pays.": "No genres found for this country.",
 "Disposition": "Layout",
 "Boutons": "Buttons",
 "Molette seule": "Wheel only",
@@ -1546,6 +1552,9 @@ const I18N = {
 "Aucun compte, aucun suivi, aucune publicité.": "Sin cuenta, sin rastreo, sin publicidad.",
 "Animation de lecture": "Animación de reproducción",
 "Finition": "Acabado",
+"Par genre": "Por género",
+"Recherche des genres…": "Buscando géneros…",
+"Aucun genre trouvé pour ce pays.": "No se encontraron géneros para este país.",
 "Disposition": "Disposición",
 "Boutons": "Botones",
 "Molette seule": "Solo rueda",
@@ -2030,7 +2039,7 @@ const store = {
 
 let custom = store.get("custom", []);
 let favs = new Set(store.get("favs", []));
-let settings = Object.assign({theme:"clear", click:true, wide:true}, store.get("settings", {}));
+let settings = Object.assign({theme:"clear", click:true, wide:true, ridges:true}, store.get("settings", {}));
 if(settings.theme === "city") settings.theme = "aqua";
 if(settings.theme === "baladeur"){ settings.theme = "galet"; settings.galetMode = "wheel"; }
 // Galet : deux dispositions (boutons / molette seule) sur le même thème
@@ -2312,8 +2321,30 @@ function loadCountries(){
 function topRndMenu(title, kind, val){
   return {kind:"menu", title, items:()=>[
     {label:_t("Top 100"), sub:true, action:()=>push(rbSearchView(kind, val, title + " · " + _t("Top 100"), "top"))},
-    {label:_t("100 au hasard"), sub:true, action:()=>push(rbSearchView(kind, val, title + " · 🎲", "rnd"))}
+    {label:_t("100 au hasard"), sub:true, action:()=>push(rbSearchView(kind, val, title + " · 🎲", "rnd"))},
+    {label:_t("Par genre"), sub:true, action:()=>push(countryGenresView(title, kind, val))}
   ]};
+}
+// Genres d'un pays : relevés dans les étiquettes de ses 500 radios les plus écoutées, du plus fréquent au plus rare
+const GENRE_SKIP = /^(radio|radios|fm|am|dab|hd|online|internet|web ?radio|webradio|live|stereo|music|musique|musica|música|musik|station|local|public|community|hits?|\d+(\.\d+)?|[a-z]{2})$/;
+const capTag = t => t.replace(/(^|[\s/-])(\p{L})/gu, (m, a, b)=>a + b.toUpperCase());
+function countryGenresView(title, kind, val){
+  const filters = kind === "raw" ? val : [kind + "=" + encodeURIComponent(val)];
+  const place = normTxt(title.replace(/^\S+\s/, ""));
+  const load = ()=>Promise.all(filters.map(f=>radioApi("stations/search?" + f + "&limit=500&order=clickcount&reverse=true&hidebroken=true").catch(()=>[]))).then(arrs=>{
+    const seen = new Set(), cnt = new Map();
+    arrs.flat().forEach(x=>{
+      if(!x || !x.stationuuid || seen.has(x.stationuuid)) return; seen.add(x.stationuuid);
+      new Set(String(x.tags || "").split(",").map(t=>t.trim().toLowerCase())
+        .filter(t=>t && t.length <= 24 && !GENRE_SKIP.test(t) && normTxt(t) !== place)).forEach(t=>cnt.set(t, (cnt.get(t) || 0) + 1));
+    });
+    if(!seen.size) throw {msg:_t("L'annuaire ne répond pas.\nVérifie ta connexion et réessaie.")};
+    return [...cnt].filter(([, n])=>n >= 2).sort((a, b)=>b[1] - a[1]).slice(0, 30).map(([t])=>t);
+  });
+  const v = asyncView(title + " · " + _t("Par genre"), _t("Recherche des genres…"), load, list=>list.map(t=>({label:capTag(t), sub:true,
+    action:()=>push(rbSearchView("raw", filters.map(f=>f + "&tag=" + encodeURIComponent(t) + "&tagExact=true"), title + " · " + capTag(t), "top"))})));
+  v.emptyMsg = _t("Aucun genre trouvé pour ce pays.");
+  return v;
 }
 function countryItem(c){
   const title = flagOf(c.cc) + " " + c.name;
