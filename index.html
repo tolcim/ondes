@@ -842,6 +842,7 @@ const I18N = {
 "Déjà dans Mes stations": "Schon in „Meine Sender“",
 "Arrêter la lecture": "Wiedergabe beenden",
 "Retour": "Zurück",
+"Podcast introuvable.": "Podcast nicht gefunden.",
 "Abonnement retiré": "Abo beendet",
 "✓ Abonné": "✓ Abonniert",
 "Rien trouvé.": "Nichts gefunden.",
@@ -854,7 +855,6 @@ const I18N = {
 "Recherche…": "Suche…",
 "Aucun podcast trouvé.\nEssaie un autre mot.": "Kein Podcast gefunden.\nVersuche ein anderes Wort.",
 "Chargement des épisodes…": "Folgen werden geladen…",
-"Podcast introuvable.": "Podcast nicht gefunden.",
 "✓ Abonné · se désabonner": "✓ Abonniert · Abo beenden",
 "+ S'abonner": "+ Abonnieren",
 "Avancer / reculer (molette)": "Spulen (mit dem Rad)",
@@ -1050,6 +1050,7 @@ const I18N = {
 "Affiché": "Angezeigt",
 "Ce podcast est réservé aux adultes.\nTu peux l'afficher dans Podcasts → Contenu adulte.": "Dieser Podcast ist nur für Erwachsene.\nDu kannst ihn unter Podcasts → Inhalte für Erwachsene anzeigen.",
 "Épisodes suivants": "Weitere Folgen",
+"Concerts live": "Live-Konzerte",
 "Tri": "Sortierung",
 "Date": "Datum",
 "Disposition": "Layout",
@@ -1116,6 +1117,7 @@ const I18N = {
 "Déjà dans Mes stations": "Already in My Stations",
 "Arrêter la lecture": "Stop Playback",
 "Retour": "Back",
+"Podcast introuvable.": "Podcast not found.",
 "Abonnement retiré": "Unsubscribed",
 "✓ Abonné": "✓ Subscribed",
 "Rien trouvé.": "Nothing found.",
@@ -1128,7 +1130,6 @@ const I18N = {
 "Recherche…": "Searching…",
 "Aucun podcast trouvé.\nEssaie un autre mot.": "No podcast found.\nTry another word.",
 "Chargement des épisodes…": "Loading episodes…",
-"Podcast introuvable.": "Podcast not found.",
 "✓ Abonné · se désabonner": "✓ Subscribed · unsubscribe",
 "+ S'abonner": "+ Subscribe",
 "Avancer / reculer (molette)": "Scrub (with the wheel)",
@@ -1320,6 +1321,7 @@ const I18N = {
 "Affiché": "Shown",
 "Ce podcast est réservé aux adultes.\nTu peux l'afficher dans Podcasts → Contenu adulte.": "This podcast is for adults only.\nYou can show it in Podcasts → Adult content.",
 "Épisodes suivants": "More episodes",
+"Concerts live": "Live sessions",
 "Tri": "Sort",
 "Date": "Date",
 "Disposition": "Layout",
@@ -1385,6 +1387,7 @@ const I18N = {
 "Déjà dans Mes stations": "Ya está en Mis emisoras",
 "Arrêter la lecture": "Detener la reproducción",
 "Retour": "Atrás",
+"Podcast introuvable.": "Podcast no encontrado.",
 "Abonnement retiré": "Suscripción cancelada",
 "✓ Abonné": "✓ Suscrito",
 "Rien trouvé.": "No se encontró nada.",
@@ -1397,7 +1400,6 @@ const I18N = {
 "Recherche…": "Buscando…",
 "Aucun podcast trouvé.\nEssaie un autre mot.": "No se encontró ningún pódcast.\nPrueba con otra palabra.",
 "Chargement des épisodes…": "Cargando episodios…",
-"Podcast introuvable.": "Pódcast no encontrado.",
 "✓ Abonné · se désabonner": "✓ Suscrito · cancelar",
 "+ S'abonner": "+ Suscribirse",
 "Avancer / reculer (molette)": "Avanzar / retroceder (rueda)",
@@ -1596,6 +1598,7 @@ const I18N = {
 "Affiché": "Visible",
 "Ce podcast est réservé aux adultes.\nTu peux l'afficher dans Podcasts → Contenu adulte.": "Este pódcast es solo para adultos.\nPuedes mostrarlo en Pódcasts → Contenido para adultos.",
 "Épisodes suivants": "Más episodios",
+"Concerts live": "Conciertos en directo",
 "Tri": "Orden",
 "Date": "Fecha",
 "Disposition": "Disposición",
@@ -2250,6 +2253,27 @@ const podQ = () => "";
 const podKeep = rs => rs.filter(r=>!podBad(r));
 // Tiny Desk Concerts (NPR) : podcast audio officiel, 2013-2022
 const TINY_DESK = {id:657476401, name:"Tiny Desk Concerts", author:"NPR Music", art:"", big:true};
+// Concerts live : sessions en studio des radios. Sans id connu, on retrouve le podcast par une recherche dans l'annuaire
+const POD_LIVE = [
+  TINY_DESK,
+  {id:76030848, name:"Live on KEXP", author:"KEXP", art:"", big:true},
+  {q:"Morning Becomes Eclectic", cc:"US", match:/morning becomes eclectic/, name:"KCRW · Morning Becomes Eclectic", author:"KCRW", art:"", big:true},
+  {id:107541824, name:"World Cafe", author:"WXPN", art:""},
+  {id:357520844, name:"Mountain Stage", author:"West Virginia Public Broadcasting", art:"", big:true},
+  {q:"Audiotree Live", cc:"US", match:/audiotree/, name:"Audiotree Live", author:"Audiotree", art:"", big:true},
+  {q:"Live à Fip", cc:"FR", match:/live a fip/, name:"Live à Fip", author:"FIP", art:""}
+];
+function podResolve(p){
+  if(p.id) return Promise.resolve(p.id);
+  return jsonp(POD_API+"/search?media=podcast&entity=podcast&limit=15&country="+(p.cc||"US")+"&term="+encodeURIComponent(p.q)).then(d=>{
+    const r = (d.results||[]).find(r=>p.match.test(normTxt((r.collectionName||"")+" "+(r.artistName||""))));
+    if(!r) throw {msg:_t("Podcast introuvable.")};
+    p.id = r.collectionId; return p.id;
+  });
+}
+function podLiveView(){
+  return {kind:"menu", title:"🎵 " + _t("Concerts live"), items:()=>POD_LIVE.map(p=>({label:p.name, right: p.id && isSub(p.id) ? {t:"✓", c:"note"} : null, sub:true, action:()=>push(showView(p))}))};
+}
 
 const POD_IDEAS = ["Les Baladeurs","Histoire","Science","Tech","Humour","Sport","Polar","Cuisine","Musique","Société"];
 let cbN = 0;
@@ -2302,7 +2326,7 @@ function podView(){
     {label:_t("Idées de thèmes"), sub:true, action:()=>push({kind:"menu", title:_t("Idées"), items:()=>POD_IDEAS_BY[LANG].map(t=>({label:t, sub:true, action:()=>push(podSearchView(t))}))})},
     ...subs.map(p=>({label:p.name, sub:true, action:()=>push(showView(p))})),
     {label:_t("Pays du catalogue"), right:{t:flagOf(podCC()) + " " + podCC()}, action:()=>push(podCountryView())},
-    {label:"🎵 Tiny Desk Concerts", sub:true, action:()=>push(showView(TINY_DESK))}
+    {label:"🎵 " + _t("Concerts live"), sub:true, action:()=>push(podLiveView())}
   ].filter(Boolean), empty:""};
 }
 function openPodSearch(){
@@ -2319,7 +2343,7 @@ function podSearchView(q){
 }
 function showView(p){
   const v = asyncView(p.name, _t("Chargement des épisodes…"),
-    ()=>jsonp(POD_API+"/lookup?id="+encodeURIComponent(p.id)+"&country="+podCC()+"&media=podcast&entity=podcastEpisode&limit="+(p.big ? 200 : 100)).then(d=>{
+    ()=>podResolve(p).then(id=>jsonp(POD_API+"/lookup?id="+encodeURIComponent(id)+"&country="+(p.cc||podCC())+"&media=podcast&entity=podcastEpisode&limit="+(p.big ? 200 : 100)).then(d=>{
       const rs = d.results || [], s = rs.find(r=>r.kind==="podcast") || rs[0];
       if(!s) throw {msg:_t("Podcast introuvable.")};
       v.show = {id:s.collectionId || p.id, name:s.collectionName || p.name, author:s.artistName || p.author, art:s.artworkUrl600 || s.artworkUrl100 || p.art || ""};
@@ -2328,7 +2352,7 @@ function showView(p){
       return podKeep(rs.filter(r=>r.wrapperType==="podcastEpisode" && r.episodeUrl))
         .map(r=>({url:r.episodeUrl, title:r.trackName, date:r.releaseDate, ms:r.trackTimeMillis||0}))
         .sort((a,b)=>new Date(b.date)-new Date(a.date));
-    }),
+    })),
     (list, v)=>{
       const sh = v.show;
       // affichage par lots : la suite arrive quand on atteint le bas de la liste
