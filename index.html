@@ -1049,6 +1049,7 @@ const I18N = {
 "Masqué": "Ausgeblendet",
 "Affiché": "Angezeigt",
 "Ce podcast est réservé aux adultes.\nTu peux l'afficher dans Podcasts → Contenu adulte.": "Dieser Podcast ist nur für Erwachsene.\nDu kannst ihn unter Podcasts → Inhalte für Erwachsene anzeigen.",
+"Épisodes suivants": "Weitere Folgen",
 "Disposition": "Layout",
 "Boutons": "Tasten",
 "Molette seule": "Nur Rad",
@@ -1316,6 +1317,7 @@ const I18N = {
 "Masqué": "Hidden",
 "Affiché": "Shown",
 "Ce podcast est réservé aux adultes.\nTu peux l'afficher dans Podcasts → Contenu adulte.": "This podcast is for adults only.\nYou can show it in Podcasts → Adult content.",
+"Épisodes suivants": "More episodes",
 "Disposition": "Layout",
 "Boutons": "Buttons",
 "Molette seule": "Wheel only",
@@ -1589,6 +1591,7 @@ const I18N = {
 "Masqué": "Oculto",
 "Affiché": "Visible",
 "Ce podcast est réservé aux adultes.\nTu peux l'afficher dans Podcasts → Contenu adulte.": "Este pódcast es solo para adultos.\nPuedes mostrarlo en Pódcasts → Contenido para adultos.",
+"Épisodes suivants": "Más episodios",
 "Disposition": "Disposición",
 "Boutons": "Botones",
 "Molette seule": "Solo rueda",
@@ -2240,7 +2243,7 @@ const podBad = r => r && POD_BAD.test(normTxt([r.collectionName, r.artistName, r
 const podQ = () => "";
 const podKeep = rs => rs.filter(r=>!podBad(r));
 // Tiny Desk Concerts (NPR) : podcast audio officiel, 2013-2022
-const TINY_DESK = {id:657476401, name:"Tiny Desk Concerts", author:"NPR Music", art:""};
+const TINY_DESK = {id:657476401, name:"Tiny Desk Concerts", author:"NPR Music", art:"", big:true};
 
 const POD_IDEAS = ["Les Baladeurs","Histoire","Science","Tech","Humour","Sport","Polar","Cuisine","Musique","Société"];
 let cbN = 0;
@@ -2310,7 +2313,7 @@ function podSearchView(q){
 }
 function showView(p){
   const v = asyncView(p.name, _t("Chargement des épisodes…"),
-    ()=>jsonp(POD_API+"/lookup?id="+encodeURIComponent(p.id)+"&country="+podCC()+"&media=podcast&entity=podcastEpisode&limit=100").then(d=>{
+    ()=>jsonp(POD_API+"/lookup?id="+encodeURIComponent(p.id)+"&country="+podCC()+"&media=podcast&entity=podcastEpisode&limit="+(p.big ? 200 : 100)).then(d=>{
       const rs = d.results || [], s = rs.find(r=>r.kind==="podcast") || rs[0];
       if(!s) throw {msg:_t("Podcast introuvable.")};
       v.show = {id:s.collectionId || p.id, name:s.collectionName || p.name, author:s.artistName || p.author, art:s.artworkUrl600 || s.artworkUrl100 || p.art || ""};
@@ -2322,9 +2325,11 @@ function showView(p){
     }),
     (list, v)=>{
       const sh = v.show;
+      // affichage par lots : la suite arrive quand on atteint le bas de la liste
+      const shown = list.slice(0, v.shown), rest = list.length - shown.length;
       return [
         {label: isSub(sh.id) ? _t("✓ Abonné · se désabonner") : _t("+ S'abonner"), action:()=>{ toggleSub(sh); render(); }},
-        ...list.map(e=>{
+        ...shown.map(e=>{
           const playingIt = nowKind === "ep" && ep && ep.url === e.url, pos = podPos[e.url];
           return {label:e.title, right: playingIt ? {t:"♪", c:"note"} : pos > 30 ? {t:"◔ "+fmtClock(pos), c:"note"} : {t:fmtDur(e.ms)},
             action:()=>{
@@ -2332,11 +2337,15 @@ function showView(p){
               if(!(nowKind === "ep" && ep && ep.url === e.url && !audio.paused)) playEpisode(item);
               push(nowView());
             }};
-        })
-      ];
+        }),
+        rest > 0 && {label:"… " + _t("Épisodes suivants") + " (" + rest + ")", action:()=>{ v.shown += POD_PAGE; render(); }}
+      ].filter(Boolean);
     });
+  v.shown = POD_PAGE;
+  v.onMove = i=>{ const n = v.items ? v.items().length : 0; if(n && i >= n - 2 && v.shown < 1e4){ const before = n; v.shown += POD_PAGE; if(v.items().length !== before) render(); } };
   return v;
 }
+const POD_PAGE = 40;
 // ---------- Éditeurs et radios, et mode découverte (podcast au hasard) ----------
 const POD_PUBS = {
   // Radio France (France Inter, France Culture, franceinfo…) n'est pas proposé : ses podcasts sont réservés à son application
