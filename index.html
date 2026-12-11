@@ -1050,6 +1050,8 @@ const I18N = {
 "Affiché": "Angezeigt",
 "Ce podcast est réservé aux adultes.\nTu peux l'afficher dans Podcasts → Contenu adulte.": "Dieser Podcast ist nur für Erwachsene.\nDu kannst ihn unter Podcasts → Inhalte für Erwachsene anzeigen.",
 "Épisodes suivants": "Weitere Folgen",
+"Tri": "Sortierung",
+"Date": "Datum",
 "Disposition": "Layout",
 "Boutons": "Tasten",
 "Molette seule": "Nur Rad",
@@ -1318,6 +1320,8 @@ const I18N = {
 "Affiché": "Shown",
 "Ce podcast est réservé aux adultes.\nTu peux l'afficher dans Podcasts → Contenu adulte.": "This podcast is for adults only.\nYou can show it in Podcasts → Adult content.",
 "Épisodes suivants": "More episodes",
+"Tri": "Sort",
+"Date": "Date",
 "Disposition": "Layout",
 "Boutons": "Buttons",
 "Molette seule": "Wheel only",
@@ -1592,6 +1596,8 @@ const I18N = {
 "Affiché": "Visible",
 "Ce podcast est réservé aux adultes.\nTu peux l'afficher dans Podcasts → Contenu adulte.": "Este pódcast es solo para adultos.\nPuedes mostrarlo en Pódcasts → Contenido para adultos.",
 "Épisodes suivants": "Más episodios",
+"Tri": "Orden",
+"Date": "Fecha",
 "Disposition": "Disposición",
 "Boutons": "Botones",
 "Molette seule": "Solo rueda",
@@ -2326,9 +2332,11 @@ function showView(p){
     (list, v)=>{
       const sh = v.show;
       // affichage par lots : la suite arrive quand on atteint le bas de la liste
-      const shown = list.slice(0, v.shown), rest = list.length - shown.length;
+      const sorted = v.alpha ? [...list].sort((a, b)=>alphaKey(a.title).localeCompare(alphaKey(b.title), undefined, {sensitivity:"base", numeric:true})) : list;
+      const shown = sorted.slice(0, v.shown), rest = sorted.length - shown.length;
       return [
         {label: isSub(sh.id) ? _t("✓ Abonné · se désabonner") : _t("+ S'abonner"), action:()=>{ toggleSub(sh); render(); }},
+        list.length > 1 && {label:_t("Tri"), right:{t: v.alpha ? "A → Z" : _t("Date")}, action:()=>{ v.alpha = !v.alpha; v.shown = POD_PAGE; render(); }},
         ...shown.map(e=>{
           const playingIt = nowKind === "ep" && ep && ep.url === e.url, pos = podPos[e.url];
           return {label:e.title, right: playingIt ? {t:"♪", c:"note"} : pos > 30 ? {t:"◔ "+fmtClock(pos), c:"note"} : {t:fmtDur(e.ms)},
@@ -2346,6 +2354,8 @@ function showView(p){
   return v;
 }
 const POD_PAGE = 40;
+// clé de tri alphabétique : sans accents ni article anglais en tête (« The xx » se range à X)
+const alphaKey = t => normTxt(String(t || "")).replace(/^(the|a|an)\s+/, "").replace(/^[^a-z0-9]+/, "");
 // ---------- Éditeurs et radios, et mode découverte (podcast au hasard) ----------
 const POD_PUBS = {
   // Radio France (France Inter, France Culture, franceinfo…) n'est pas proposé : ses podcasts sont réservés à son application
