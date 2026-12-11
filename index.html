@@ -1051,6 +1051,7 @@ const I18N = {
 "Ce podcast est réservé aux adultes.\nTu peux l'afficher dans Podcasts → Contenu adulte.": "Dieser Podcast ist nur für Erwachsene.\nDu kannst ihn unter Podcasts → Inhalte für Erwachsene anzeigen.",
 "Épisodes suivants": "Weitere Folgen",
 "Concerts live": "Live-Konzerte",
+"Aucun épisode lisible pour ce podcast.": "Keine abspielbaren Folgen für diesen Podcast.",
 "Tri": "Sortierung",
 "Date": "Datum",
 "Disposition": "Layout",
@@ -1322,6 +1323,7 @@ const I18N = {
 "Ce podcast est réservé aux adultes.\nTu peux l'afficher dans Podcasts → Contenu adulte.": "This podcast is for adults only.\nYou can show it in Podcasts → Adult content.",
 "Épisodes suivants": "More episodes",
 "Concerts live": "Live sessions",
+"Aucun épisode lisible pour ce podcast.": "No playable episodes for this podcast.",
 "Tri": "Sort",
 "Date": "Date",
 "Disposition": "Layout",
@@ -1599,6 +1601,7 @@ const I18N = {
 "Ce podcast est réservé aux adultes.\nTu peux l'afficher dans Podcasts → Contenu adulte.": "Este pódcast es solo para adultos.\nPuedes mostrarlo en Pódcasts → Contenido para adultos.",
 "Épisodes suivants": "Más episodios",
 "Concerts live": "Conciertos en directo",
+"Aucun épisode lisible pour ce podcast.": "No hay episodios reproducibles de este podcast.",
 "Tri": "Orden",
 "Date": "Fecha",
 "Disposition": "Disposición",
@@ -2257,18 +2260,38 @@ const TINY_DESK = {id:657476401, name:"Tiny Desk Concerts", author:"NPR Music", 
 const POD_LIVE = [
   TINY_DESK,
   {id:76030848, name:"Live on KEXP", author:"KEXP", art:"", big:true},
-  {q:"Morning Becomes Eclectic", cc:"US", match:/morning becomes eclectic/, name:"KCRW · Morning Becomes Eclectic", author:"KCRW", art:"", big:true},
-  {id:107541824, name:"World Cafe", author:"WXPN", art:""},
+  {q:["Morning Becomes Eclectic","Live from KCRW","KCRW"], cc:"US", match:/morning becomes eclectic|live from kcrw/, name:"KCRW · Morning Becomes Eclectic", author:"KCRW", art:"", big:true},
+  {id:107541824, q:["World Cafe Words and Music","World Cafe WXPN"], cc:"US", match:/world cafe/, name:"World Cafe", author:"WXPN", art:""},
   {id:357520844, name:"Mountain Stage", author:"West Virginia Public Broadcasting", art:"", big:true},
-  {q:"Audiotree Live", cc:"US", match:/audiotree/, name:"Audiotree Live", author:"Audiotree", art:"", big:true},
-  {q:"Live à Fip", cc:"FR", match:/live a fip/, name:"Live à Fip", author:"FIP", art:""}
+  {q:["Audiotree Live","Audiotree"], cc:"US", match:/audiotree/, name:"Audiotree Live", author:"Audiotree", art:"", big:true}
 ];
-function podResolve(p){
-  if(p.id) return Promise.resolve(p.id);
-  return jsonp(POD_API+"/search?media=podcast&entity=podcast&limit=15&country="+(p.cc||"US")+"&term="+encodeURIComponent(p.q)).then(d=>{
-    const r = (d.results||[]).find(r=>p.match.test(normTxt((r.collectionName||"")+" "+(r.artistName||""))));
-    if(!r) throw {msg:_t("Podcast introuvable.")};
-    p.id = r.collectionId; return p.id;
+// Retrouve l'identifiant Apple d'un podcast : plusieurs recherches, plusieurs pays
+function podResolve(p, skip){
+  if(p.id && !skip) return Promise.resolve(p.id);
+  const qs = [].concat(p.q || []), ccs = [...new Set([p.cc || "US", "US", "FR"])], tries = [];
+  qs.forEach(q=>ccs.forEach(cc=>tries.push([q, cc])));
+  const next = i => i >= tries.length ? Promise.reject({msg:_t("Podcast introuvable.")}) :
+    jsonp(POD_API+"/search?media=podcast&entity=podcast&limit=15&country="+tries[i][1]+"&term="+encodeURIComponent(tries[i][0])).then(d=>{
+      const r = (d.results||[]).find(r=>r.collectionId !== skip && p.match.test(normTxt((r.collectionName||"")+" "+(r.artistName||""))));
+      if(!r) return next(i+1);
+      p.id = r.collectionId; return p.id;
+    }, ()=>next(i+1));
+  return next(0);
+}
+// Épisodes : on essaie le pays du podcast puis les États-Unis ; si l'annuaire n'a aucun épisode, on cherche un autre flux du même nom
+function podLookup(p, id){
+  const ccs = [...new Set([p.cc||podCC(), "US"])], lim = p.big ? 200 : 100;
+  let show = null;
+  const next = i => i >= ccs.length ? Promise.resolve({show, eps:[]}) :
+    jsonp(POD_API+"/lookup?id="+encodeURIComponent(id)+"&country="+ccs[i]+"&media=podcast&entity=podcastEpisode&limit="+lim).then(d=>{
+      const rs = d.results || [], sh = rs.find(r=>r.kind==="podcast" || r.wrapperType==="track") || null;
+      if(sh && !show) show = sh;
+      const eps = rs.filter(r=>r.wrapperType==="podcastEpisode" && r.episodeUrl);
+      return eps.length ? {show: sh || show, eps} : next(i+1);
+    }, ()=>next(i+1));
+  return next(0).then(res=>{
+    if(res.eps.length || !p.q) return res;
+    return podResolve(p, id).then(id2=>podLookup({...p, q:null}, id2)).catch(()=>res);
   });
 }
 function podLiveView(){
@@ -2343,16 +2366,17 @@ function podSearchView(q){
 }
 function showView(p){
   const v = asyncView(p.name, _t("Chargement des épisodes…"),
-    ()=>podResolve(p).then(id=>jsonp(POD_API+"/lookup?id="+encodeURIComponent(id)+"&country="+(p.cc||podCC())+"&media=podcast&entity=podcastEpisode&limit="+(p.big ? 200 : 100)).then(d=>{
-      const rs = d.results || [], s = rs.find(r=>r.kind==="podcast") || rs[0];
-      if(!s) throw {msg:_t("Podcast introuvable.")};
+    ()=>podResolve(p).then(id=>podLookup(p, id)).then(({show:s, eps:rs})=>{
+      if(!s && !rs.length) throw {msg:_t("Podcast introuvable.")};
+      if(!rs.length) throw {msg:"Aucun épisode lisible pour ce podcast."};
+      s = s || {};
       v.show = {id:s.collectionId || p.id, name:s.collectionName || p.name, author:s.artistName || p.author, art:s.artworkUrl600 || s.artworkUrl100 || p.art || ""};
       const sub = subs.find(x=>String(x.id)===String(p.id));
       if(sub && !sub.art && v.show.art){ sub.art = v.show.art; store.set(podKey(), subs); }
-      return podKeep(rs.filter(r=>r.wrapperType==="podcastEpisode" && r.episodeUrl))
+      return podKeep(rs)
         .map(r=>({url:r.episodeUrl, title:r.trackName, date:r.releaseDate, ms:r.trackTimeMillis||0}))
         .sort((a,b)=>new Date(b.date)-new Date(a.date));
-    })),
+    }),
     (list, v)=>{
       const sh = v.show;
       // affichage par lots : la suite arrive quand on atteint le bas de la liste
