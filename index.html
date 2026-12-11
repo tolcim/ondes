@@ -2234,11 +2234,14 @@ function nowOpts(){
 }
 // ---------- Podcasts (annuaire public Apple Podcasts) ----------
 const POD_API = "https://itunes.apple.com";
-// Contenu adulte : masqué par défaut (filtre du catalogue Apple + étiquette « explicit » de chaque podcast et épisode)
-const podClean = () => settings.podAdult !== true;
-const podExpl = r => r && (r.collectionExplicitness === "explicit" || r.trackExplicitness === "explicit" || /explicit/i.test(r.contentAdvisoryRating || ""));
-const podQ = () => podClean() ? "&explicit=No" : "";
-const podKeep = rs => podClean() ? rs.filter(r=>!podExpl(r)) : rs;
+// Podcasts : on écarte les résultats dont le titre ou l'auteur contient des mots du registre adulte
+const POD_BAD = /\b(adultes?|adults?|sex(?!is)[a-z]*|coquin[a-z]*|porn[a-z]*|xxx|erotic[a-z]*|erotique[a-z]*|erotisme|erotik|libertin[a-z]*|nsfw|hot ?wife|fetich[a-z]*|fetish[a-z]*|sensuel[a-z]*|sensual[a-z]*|kink[a-z]*|bdsm|orgasm[a-z]*|masturb[a-z]*|libido|fantasmes?|polisson[a-z]*|grivois[a-z]*|cochonnes?|coquinerie|plan cul|nudes?|naked|onlyfans|escorts?|strip ?tease|camgirls?|milfs?|lubrique[a-z]*|luxure|torride[s]?|chaudasse[s]?)\b/;
+const podBad = r => r && POD_BAD.test(normTxt([r.collectionName, r.artistName, r.trackName].filter(Boolean).join(" ")));
+const podQ = () => "";
+const podKeep = rs => rs.filter(r=>!podBad(r));
+// Tiny Desk Concerts (NPR) : podcast audio officiel, 2013-2022
+const TINY_DESK = {id:657476401, name:"Tiny Desk Concerts", author:"NPR Music", art:""};
+
 const POD_IDEAS = ["Les Baladeurs","Histoire","Science","Tech","Humour","Sport","Polar","Cuisine","Musique","Société"];
 let cbN = 0;
 function jsonp(url){
@@ -2290,7 +2293,7 @@ function podView(){
     {label:_t("Idées de thèmes"), sub:true, action:()=>push({kind:"menu", title:_t("Idées"), items:()=>POD_IDEAS_BY[LANG].map(t=>({label:t, sub:true, action:()=>push(podSearchView(t))}))})},
     ...subs.map(p=>({label:p.name, sub:true, action:()=>push(showView(p))})),
     {label:_t("Pays du catalogue"), right:{t:flagOf(podCC()) + " " + podCC()}, action:()=>push(podCountryView())},
-    {label:_t("Contenu adulte"), right:{t: podClean() ? _t("Masqué") : _t("Affiché")}, action:()=>{ settings.podAdult = !settings.podAdult; saveSettings(); render(); }}
+    {label:"🎵 Tiny Desk Concerts", sub:true, action:()=>push(showView(TINY_DESK))}
   ].filter(Boolean), empty:""};
 }
 function openPodSearch(){
@@ -2299,7 +2302,7 @@ function openPodSearch(){
 }
 function podSearchView(q){
   const v = asyncView(_tf("« {0} »", q), _t("Recherche…"),
-    ()=>jsonp(POD_API+"/search?media=podcast&entity=podcast&country="+podCC()+"&limit=40"+podQ()+"&term="+encodeURIComponent(q))
+    ()=> POD_BAD.test(normTxt(q)) ? Promise.resolve([]) : jsonp(POD_API+"/search?media=podcast&entity=podcast&country="+podCC()+"&limit=40"+podQ()+"&term="+encodeURIComponent(q))
       .then(d=>podKeep(d.results||[]).map(r=>({id:r.collectionId, name:r.collectionName, author:r.artistName, art:r.artworkUrl600||r.artworkUrl100||""}))),
     list=>list.map(p=>({label:p.name, right: isSub(p.id) ? {t:"✓", c:"note"} : null, sub:true, action:()=>push(showView(p))})));
   v.emptyMsg = _t("Aucun podcast trouvé.\nEssaie un autre mot.");
@@ -2310,7 +2313,6 @@ function showView(p){
     ()=>jsonp(POD_API+"/lookup?id="+encodeURIComponent(p.id)+"&country="+podCC()+"&media=podcast&entity=podcastEpisode&limit=100").then(d=>{
       const rs = d.results || [], s = rs.find(r=>r.kind==="podcast") || rs[0];
       if(!s) throw {msg:_t("Podcast introuvable.")};
-      if(podClean() && podExpl(s)) throw {msg:_t("Ce podcast est réservé aux adultes.\nTu peux l'afficher dans Podcasts → Contenu adulte.")};
       v.show = {id:s.collectionId || p.id, name:s.collectionName || p.name, author:s.artistName || p.author, art:s.artworkUrl600 || s.artworkUrl100 || p.art || ""};
       const sub = subs.find(x=>String(x.id)===String(p.id));
       if(sub && !sub.art && v.show.art){ sub.art = v.show.art; store.set(podKey(), subs); }
@@ -2361,7 +2363,6 @@ function podPubsView(){
 }
 const podEpisodes = p => jsonp(POD_API+"/lookup?id="+encodeURIComponent(p.id)+"&country="+podCC()+"&media=podcast&entity=podcastEpisode&limit=30").then(d=>{
   const rs = d.results || [], s = rs.find(r=>r.kind==="podcast") || rs[0] || {};
-  if(podClean() && podExpl(s)) return [];
   const sh = {id:s.collectionId || p.id, name:s.collectionName || p.name, author:s.artistName || p.author, art:s.artworkUrl600 || s.artworkUrl100 || p.art || ""};
   return podKeep(rs.filter(r=>r.wrapperType==="podcastEpisode" && r.episodeUrl))
     .map(r=>({url:r.episodeUrl, title:r.trackName, date:r.releaseDate, ms:r.trackTimeMillis||0, show:sh.name, showId:sh.id, author:sh.author, art:sh.art}));
