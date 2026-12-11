@@ -4892,7 +4892,7 @@ const SCENE_AQUA = {
     pxDither(c, W, H, ["#96e8f4","#6ed6ea","#4ac0de","#30a8ce","#208cba","#1670a0","#0e5682"], 0, H);
     c.fillStyle = "rgba(255,255,255,.12)";
     for(const x0 of [15, 55, 85]) for(let y=0; y<H*.7; y++) for(let dx=0; dx<5; dx++){ const x = x0 + dx + Math.floor(y/4); if((Math.floor(x/2) + Math.floor(y/2)) % 2 === 0) c.fillRect(x, y, 1, 1); }
-    const sand = ["#efe2c4","#c9b085","#c9b085","#8a7350"];
+    const sand = ["#f8d9a8","#eab47a","#e0a062","#b9763f"];   // sable chaud, teinté orangé
     for(let x=0; x<W; x++) for(let y=H-7+((x >> 3) & 1); y<H; y++){ c.fillStyle = sand[Math.floor(R()*4)]; c.fillRect(x, y, 1, 1); }
     // ancre à moitié enfouie, légèrement penchée
     c.save(); c.translate(98, H - 27); c.rotate(-.18); c.drawImage(PX.spr.anchor, 0, 0); c.restore();
