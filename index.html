@@ -338,6 +338,49 @@
     font-size:.72em;font-weight:700;padding:.6em .9em;border-radius:.5em;opacity:0;transition:.18s;pointer-events:none;text-align:center;max-width:85%;z-index:5}
   .toast.on{opacity:1;transform:translate(-50%,-50%) scale(1)}
 
+
+  /* ---------- Boîtier « Abysse » (ondes turquoise emboîtées) ---------- */
+  body[data-theme="abysse"]{
+    --body:linear-gradient(160deg,#0d1112,#050708 60%,#020303);
+    --edge:rgba(18,230,207,.55); --wheel:transparent; --wheelText:#12e6cf; --wheelPress:#ffffff;
+    --center:transparent; --centerShadow:none;
+    background:#030506;background-image:radial-gradient(circle at 50% 75%,rgba(18,230,207,.10),transparent 55%)}
+  body[data-theme="abysse"] .dev{box-shadow:0 0 0 1.5px rgba(18,230,207,.55),0 0 26px rgba(18,230,207,.18),0 30px 60px rgba(0,0,0,.8)}
+  body[data-theme="abysse"] .screen{background:#020404;box-shadow:0 0 0 1px rgba(18,230,207,.35)}
+  body[data-theme="abysse"] .lcd,body[data-theme="abysse"] .split .mwrap{background:#03090a;color:#12e6cf}
+  body[data-theme="abysse"] .lcd::after{background:none}
+  body[data-theme="abysse"] .bar{background:transparent;color:#12e6cf;border-bottom:1px solid rgba(18,230,207,.45);text-shadow:0 0 6px rgba(18,230,207,.6)}
+  body[data-theme="abysse"] .bar .st{color:#12e6cf}
+  body[data-theme="abysse"] .batt{border-color:#12e6cf} body[data-theme="abysse"] .batt::before,body[data-theme="abysse"] .batt i{background:#12e6cf}
+  body[data-theme="abysse"] .split .mwrap{background:transparent;box-shadow:1px 0 0 rgba(18,230,207,.4)}
+  body[data-theme="abysse"] .row{color:#9ff6ec;text-shadow:0 0 5px rgba(18,230,207,.35)}
+  body[data-theme="abysse"] .row .r,body[data-theme="abysse"] .row .r.note{color:#12e6cf}
+  body[data-theme="abysse"] .row.sel{background:#12e6cf;color:#021012;text-shadow:none;box-shadow:0 0 12px rgba(18,230,207,.55)}
+  body[data-theme="abysse"] .row.sel .r{color:#021012}
+  body[data-theme="abysse"] .sb{background:rgba(18,230,207,.12)} body[data-theme="abysse"] .sb i{background:#12e6cf}
+  body[data-theme="abysse"] .empty{color:#6fd9cd}
+  body[data-theme="abysse"] .art{background:radial-gradient(circle at 50% 70%,#06201e,#03090a 70%);color:#9ff6ec}
+  body[data-theme="abysse"] .tile.logo{background:var(--abTile) center/100% no-repeat,#04080a;color:transparent;box-shadow:0 0 0 1px rgba(18,230,207,.5),0 0 18px rgba(18,230,207,.25)}
+  body[data-theme="abysse"] .tile{box-shadow:0 0 0 1px rgba(18,230,207,.5),0 .4em .8em rgba(0,0,0,.6)}
+  body[data-theme="abysse"] .np-art{box-shadow:0 0 0 1.5px #12e6cf}
+  body[data-theme="abysse"] .np-bar{border-color:#12e6cf;background:transparent}
+  body[data-theme="abysse"] .np-fill{background:#12e6cf}
+  body[data-theme="abysse"] .np[data-mode="live"] .np-fill{background:repeating-linear-gradient(-45deg,#12e6cf 0 .45em,#0a6f66 .45em .9em);background-size:1.27em 100%}
+  body[data-theme="abysse"] .np-pos,body[data-theme="abysse"] .np-status,body[data-theme="abysse"] .np-info .m{color:#6fd9cd}
+  body[data-theme="abysse"] .np-info b{color:#12e6cf}
+  body[data-theme="abysse"] .np[data-mode="live"] .np-status .d{background:#12e6cf;box-shadow:0 0 6px #12e6cf}
+  body[data-theme="abysse"] .wheel{background:transparent;box-shadow:none}
+  body[data-theme="abysse"] .wheel::before,body[data-theme="abysse"] .wheel::after{display:none}
+  body[data-theme="abysse"] .wspiral{display:block;filter:drop-shadow(0 0 3px rgba(18,230,207,.55));transition:filter .12s}
+  body[data-theme="abysse"] .wheel:has(.press) .wspiral{filter:drop-shadow(0 0 7px rgba(18,230,207,.9)) brightness(1.15)}
+  body[data-theme="abysse"] .center{background:transparent;box-shadow:0 0 0 .15em #030506, inset 0 0 0 .025em #030506}
+  body[data-theme="abysse"] .center.press{filter:none;background:radial-gradient(circle,rgba(18,230,207,.14),transparent 70%)}
+  body[data-theme="abysse"] .wl.bottom{bottom:auto;top:89%;transform:translate(-50%,-50%)}
+  body[data-theme="abysse"] .wl.bottom svg{background:none !important;padding:0 !important}
+  body[data-theme="abysse"] .wl{color:#12e6cf;text-shadow:0 0 6px #000,0 0 3px #000}
+  body[data-theme="abysse"] .wl.press{color:#fff}
+  body[data-theme="abysse"] .wl b{background:#030506;padding:0 .35em;border-radius:.3em}
+  body[data-theme="abysse"] .wl.left svg,body[data-theme="abysse"] .wl.right svg,body[data-theme="abysse"] .wl.bottom svg{background:#030506;border-radius:.35em;padding:.12em .2em;box-sizing:content-box}
   /* ---------- Molette ---------- */
   .wheel{position:absolute;left:50%;bottom:6.5%;width:78%;aspect-ratio:1;transform:translateX(-50%);border-radius:50%;
     background:var(--wheel);touch-action:none;cursor:grab;
@@ -1060,6 +1103,7 @@ const I18N = {
 "Boutons": "Tasten",
 "Molette seule": "Nur Rad",
 "Cassette": "Kassette",
+"Abysse": "Abyss",
 "Synthwave": "Synthwave",
 "Bleu électrique": "Elektrikblau",
 "Vert acide": "Säuregrün",
@@ -1332,6 +1376,7 @@ const I18N = {
 "Boutons": "Buttons",
 "Molette seule": "Wheel only",
 "Cassette": "Cassette",
+"Abysse": "Abyss",
 "Synthwave": "Synthwave",
 "Bleu électrique": "Electric Blue",
 "Vert acide": "Acid Green",
@@ -1610,6 +1655,7 @@ const I18N = {
 "Boutons": "Botones",
 "Molette seule": "Solo rueda",
 "Cassette": "Casete",
+"Abysse": "Abismo",
 "Synthwave": "Synthwave",
 "Bleu électrique": "Azul eléctrico",
 "Vert acide": "Verde ácido",
@@ -2623,8 +2669,8 @@ function rbSearchView(kind, val, label, mode){
 
 function settingsView(){
   return {kind:"menu", title:_t("Réglages"), items:()=>[
-    {label:_t("Style boîtier"), right:{t: {white:_t("Blanc"), black:_t("Noir"), neon:_t("Néon"), clear:_t("Transparent"), nautilus:"Nautilus", psyche:_t("Psyché"), aqua:_t("Aquarium"), galet:_t("Galet"), cassette:_t("Cassette"), photo:"Design your own"}[settings.theme] || _t("Blanc")}, action:()=>{
-      const order = ["white","black","neon","clear","nautilus","psyche","aqua","galet","cassette","photo"]; settings.theme = order[(order.indexOf(settings.theme)+1) % order.length]; saveSettings(); pebbleSleep(); render(); }},
+    {label:_t("Style boîtier"), right:{t: {white:_t("Blanc"), black:_t("Noir"), neon:_t("Néon"), clear:_t("Transparent"), nautilus:"Nautilus", psyche:_t("Psyché"), aqua:_t("Aquarium"), galet:_t("Galet"), cassette:_t("Cassette"), abysse:_t("Abysse"), photo:"Design your own"}[settings.theme] || _t("Blanc")}, action:()=>{
+      const order = ["white","black","neon","clear","nautilus","psyche","aqua","galet","cassette","abysse","photo"]; settings.theme = order[(order.indexOf(settings.theme)+1) % order.length]; saveSettings(); pebbleSleep(); render(); }},
     settings.theme === "galet" && {label:_t("Finition"), right:{t: settings.gFinish === "clear" ? _t("Transparent") : _t("Violet")}, action:()=>{ settings.gFinish = settings.gFinish === "clear" ? "violet" : "clear"; saveSettings(); render(); }},
     settings.theme === "galet" && settings.gFinish === "clear" && {label:_t("Teinte"), right:{t: colorName(CLEAR_TINTS, settings.gTint || "#8a4fd6")}, action:()=>push(colorView("gtint"))},
     settings.theme === "galet" && {label:_t("Disposition"), right:{t: settings.galetMode === "wheel" ? _t("Molette seule") : _t("Boutons")}, action:()=>{ settings.galetMode = settings.galetMode === "wheel" ? "buttons" : "wheel"; saveSettings(); render(); }},
@@ -2739,7 +2785,7 @@ function langView(){
   return {kind:"menu", title:_t("Langue"), items:()=>Object.keys(LANGS).map(k=>({label:LANGS[k].name, right: k === LANG ? {t:"✓", c:"note"} : null,
     action:()=>setLang(k)}))};
 }
-function saveSettings(){ store.set("settings", settings); document.body.dataset.theme = themeKey(); applyClearColors(); if(settings.theme === "clear") buildGuts(); if(settings.theme === "nautilus") buildNautilus(); aqStart(); applyPod(); }
+function saveSettings(){ store.set("settings", settings); document.body.dataset.theme = themeKey(); applyClearColors(); if(settings.theme === "clear") buildGuts(); if(settings.theme === "nautilus") buildNautilus(); if(settings.theme === "abysse") buildAbysse(); aqStart(); applyPod(); }
 function toggleFav(s){
   if(favs.has(s.id)){ favs.delete(s.id); toast(_t("Retiré des favoris")); }
   else{ favs.add(s.id); toast(_t("★ Ajouté aux favoris")); }
@@ -3351,7 +3397,8 @@ function ridgesMount(){
   if(th === "galet" || th === "baladeur") trait = "#aeeaff";
   if(th === "aqua") trait = "#0b5f80";
   if(th === "nautilus") trait = "#7a5a14";
-  const glow = th === "neon" ? trait : (th === "galet" || th === "baladeur") ? "#3cc8ff" : (th === "psyche" ? "rgba(255,120,40,.45)" : "");
+  if(th === "abysse") trait = "#12e6cf";
+  const glow = th === "abysse" ? "rgba(18,230,207,.7)" : th === "neon" ? trait : (th === "galet" || th === "baladeur") ? "#3cc8ff" : (th === "psyche" ? "rgba(255,120,40,.45)" : "");
   ridgeLast = 0;
   const frame = t=>{
     if(!cv.isConnected) return;
@@ -4708,6 +4755,47 @@ audio.addEventListener("loadedmetadata", ()=>{
 });
 
 // ---------- Rivets et spirale de nautile du boîtier « Nautilus » ----------
+
+/* ---------- Abysse : ondes turquoise emboîtées, tangentes en bas, qui ondulent au rythme de la lecture ---------- */
+const AB_R = [98,90,82,74,66,59,52,45,38,32,26,20], AB_THICK = [0,4,8,11];   // le dernier (r=20, centre y=78) entoure le bouton lecture
+const AB_PH = AB_R.map((_, i)=>[0,1,2].map(k=>(i*7.3 + k*2.1) % 6.2832));
+let abRAF = 0, abT = 0, abLast = 0, abE = 0;
+function abPath(r, cy, amp, ph, t){
+  let d = "";
+  for(let k=0; k<=120; k++){
+    const a = 6.2832*k/120, w = (1 - Math.cos(a - 1.5708))/2;   // 0 au point de tangence (bas), 1 en haut
+    const rr = r + amp*w*(Math.sin(3*a + ph[0] + t)*.5 + Math.sin(5*a + ph[1] - t*1.3)*.3 + Math.sin(8*a + ph[2] + t*.7)*.2);
+    d += (k ? "L" : "M") + (Math.cos(a)*rr).toFixed(2) + " " + (cy + Math.sin(a)*rr).toFixed(2);
+  }
+  return d + "Z";
+}
+function abSvg(t, e, hole){
+  // hole : le centre de la molette reste vide (transparent), les ondes s'arrêtent net à son bord
+  const pre = hole ? '<defs><mask id="abHole" maskUnits="userSpaceOnUse" x="-110" y="-110" width="220" height="220"><rect x="-110" y="-110" width="220" height="220" fill="#fff"/><circle r="38" fill="#000"/></mask></defs><g mask="url(#abHole)">' : "";
+  return pre + AB_R.map((r, i)=>{
+    const cy = 98 - r;
+    if(AB_THICK.includes(i)) return `<circle cx="0" cy="${cy}" r="${r-1.4}" fill="none" stroke="#12e6cf" stroke-width="3.4" opacity="${(.8 + .2*e*Math.sin(t*2.4 - i*.55)).toFixed(2)}"/>`;
+    return `<path d="${abPath(r-1.2, cy, Math.min(4.2, r*.12)*(.55 + .6*e), AB_PH[i], t + i*.35)}" fill="none" stroke="#12e6cf" stroke-width="1.3" opacity=".85"/>`;
+  }).join("") + (hole ? "</g>" : "");
+}
+function buildAbysse(){
+  const ws = $("wspiral"); if(!ws) return;
+  ws.dataset.done = "";                       // la molette Nautilus sera reconstruite si on change de skin
+  ws.innerHTML = abSvg(0, 0);
+  document.body.style.setProperty("--abTile", 'url("data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="-112 -112 224 224">' + abSvg(0, 0) + '</svg>') + '")');
+  if(!abRAF && !matchMedia("(prefers-reduced-motion: reduce)").matches) abRAF = requestAnimationFrame(abFrame);
+}
+function abFrame(t){
+  abRAF = 0;
+  if(settings.theme !== "abysse") return;
+  abRAF = requestAnimationFrame(abFrame);
+  if(document.hidden || t - abLast < 40) return;     // ~25 images/s suffisent
+  const dt = abLast ? Math.min(.2, (t - abLast) / 1000) : 0; abLast = t;
+  const playing = mode === "live" || mode === "play";
+  abE += ((playing ? 1 : 0) - abE) * Math.min(1, dt * 1.5);
+  abT += dt * (.3 + 1.5 * abE);
+  $("wspiral").innerHTML = abSvg(abT, abE);
+}
 function buildNautilus(){
   const rv = $("rivets"), ws = $("wspiral");
   if(rv && !rv.dataset.done){
@@ -5071,6 +5159,7 @@ pebbleSleep();
 applyClearColors();
 if(settings.theme === "clear") buildGuts();
 if(settings.theme === "nautilus") buildNautilus();
+if(settings.theme === "abysse") buildAbysse();
 aqStart();
 applyPod();
 setVol(vol);
