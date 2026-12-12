@@ -108,6 +108,7 @@
   .np-info b{font-size:.92em;line-height:1.15;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
   .np-info span{font-size:.72em;color:#444;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .np-info .m{color:#777}
+  .np-info .np-song{font-weight:600}
   .np-status{font-size:.66em;font-weight:700;letter-spacing:.12em;color:#555;margin:.35em 0 .3em;display:flex;align-items:center;gap:.4em;white-space:nowrap;overflow:hidden}
   .np-status .d{width:.6em;height:.6em;border-radius:50%;background:#aaa;flex-shrink:0}
   .np[data-mode="live"] .np-status .d{background:#e5322d;animation:blink 1.4s infinite}
@@ -2902,7 +2903,7 @@ function renderNow(){
     <div class="np-pos">${_tf("{0} sur {1}", pos, list.length)}</div>
     <div class="np-main">
       <div class="np-art" style="background:${esc(s.color)}">${esc(initials(s.name))}${favs.has(s.id)?'<span class="np-fav">★</span>':""}</div>
-      <div class="np-info"><b>${esc(s.name)}</b><span>${esc(_t(s.genre))}</span><span class="m">${esc(_t(s.cat))}</span></div>
+      <div class="np-info"><b>${esc(s.name)}</b><span class="mqx np-song" id="npSong"${metaLine() ? "" : ' style="display:none"'}><span>${metaLine() ? "♪ " + esc(metaLine()) : ""}</span></span><span id="npGenre"${metaLine() ? ' style="display:none"' : ""}>${esc(_t(s.genre))}</span><span class="m">${esc(_t(s.cat))}</span></div>
     </div>
     <div class="np-status"><span class="d"></span><span id="npStatus"></span></div>
     <div class="np-err" id="npErr"></div>
@@ -2911,6 +2912,7 @@ function renderNow(){
     <div class="np-vol">${ICON_SPK}<div class="vbar"><div class="vfill" id="vfill"></div></div>${ICON_SPK_BIG}</div>
   </div>`;
   updateNow();
+  marquee($("npSong"));
 }
 function renderNowEp(){
   const e = ep;
@@ -3047,6 +3049,7 @@ function playStation(s){
   nowKind = "station"; scrub = false; // l'épisode reste mémorisé pour « Reprendre »
   audio.playbackRate = 1;
   store.set("lastKind", "station");
+  if(current !== s) metaStop();
   current = s; errMsg = ""; s._rbTried = false;
   store.set("last", s.id);
   urlList = Array.isArray(s.url) ? s.url : [s.url];
@@ -3058,7 +3061,7 @@ function playStation(s){
   if(topV() && topV().kind !== "text") render();
 }
 function pause(){
-  loadToken++;
+  loadToken++; metaStop();
   killHls();
   audio.pause();
   audio.removeAttribute("src"); audio.load(); // coupe le flux pour reprendre en direct
@@ -3078,6 +3081,7 @@ let lastSave = 0;
 function playEpisode(e){
   if(nowKind === "ep" && ep && ep.url !== e.url) savePos();
   loadToken++; killHls(); clearInterval(tick); startTime = 0;
+  metaStop();
   nowKind = "ep"; ep = e; current = null; scrub = false; errMsg = "";
   store.set("pod_now", e); store.set("lastKind", "ep");
   audio.src = e.url;
@@ -3146,6 +3150,7 @@ audio.addEventListener("playing", ()=>{
   if(isFile()){ setStatus("play", "Lecture"); return; }
   startTime = Date.now();
   setStatus("live", "En direct");
+  if(nowKind === "station") metaStart();
   clearInterval(tick);
   tick = setInterval(()=>{ const t = $("npTime"); if(t) t.textContent = fmtTime(); }, 1000);
 });
@@ -3178,13 +3183,126 @@ function setVol(v, show){
 }
 function toggleMute(){ audio.muted = !audio.muted; toast(audio.muted ? _t("Son coupé") : _t("Son rétabli")); updateNow(); }
 
+
+// =====================================================================
+//  Titre en cours (artiste · morceau) pour les radios
+//  Plusieurs sources, essayées dans l'ordre ; la première qui répond est gardée pour la station :
+//   1. SomaFM : liste des morceaux de la chaîne
+//   2. FIP : métadonnées en direct de Radio France
+//   3. Le flux lui-même (métadonnées « ICY » des serveurs Icecast / Shoutcast) : on lit juste le début, ~16 Ko
+//   4. La page d'état du serveur Icecast (status-json.xsl)
+//  Si aucune ne répond (serveur fermé aux pages web), rien ne change à l'écran.
+// =====================================================================
+const RF_LIVE = {fip:7, fiprock:64, fipjazz:65, fipgrv:66, fipwrld:69, fipnew:70, fipreg:71, fipelec:74, fipmetal:77, fippop:78};
+let meta = null, metaT = 0, metaTok = 0;
+const metaClean = t => String(t || "").replace(/\s+/g, " ").trim();
+function metaSplit(t){
+  t = metaClean(t);
+  if(!t || t.length < 3) return null;
+  const m = t.match(/^(.+?)\s+[-–—]\s+(.+)$/);
+  return m ? {artist:m[1].trim(), title:m[2].trim()} : {artist:"", title:t};
+}
+function metaFetch(u, opt = {}, ms = 8000){
+  const c = new AbortController(), t = setTimeout(()=>c.abort(), ms);
+  return fetch(u, {...opt, signal:c.signal, cache:"no-store"}).finally(()=>clearTimeout(t));
+}
+const META_SRC = {
+  async soma(s){
+    const m = [].concat(s.url).join(" ").match(/somafm\.com\/([a-z0-9]+)-\d+-/); if(!m) return null;
+    const d = await (await metaFetch("https://somafm.com/songs/" + m[1] + ".json")).json();
+    const x = d && d.songs && d.songs[0]; return x ? {artist:metaClean(x.artist), title:metaClean(x.title)} : null;
+  },
+  async rf(s){
+    const id = RF_LIVE[s.id]; if(!id) return null;
+    const d = await (await metaFetch("https://api.radiofrance.fr/livemeta/pull/" + id)).json();
+    const lv = d && d.levels && d.levels[0], st = lv && d.steps && d.steps[lv.items[lv.position]];
+    if(!st) return null;
+    const artist = metaClean(st.authors || st.performers || ""), title = metaClean(st.title || "");
+    return title ? {artist, title} : null;
+  },
+  async icy(s){
+    const u = urlList[urlIdx]; if(!u || isHls(u)) return null;
+    const c = new AbortController(), to = setTimeout(()=>c.abort(), 9000);
+    try{
+      const r = await fetch(u, {headers:{"Icy-MetaData":"1"}, signal:c.signal, cache:"no-store"});
+      const mi = +r.headers.get("icy-metaint"); if(!mi || !r.body) return null;
+      const rd = r.body.getReader(); let buf = new Uint8Array(0);
+      while(buf.length < mi + 1 + 4080){
+        const {done, value} = await rd.read(); if(done) break;
+        const nb = new Uint8Array(buf.length + value.length); nb.set(buf); nb.set(value, buf.length); buf = nb;
+        if(buf.length > mi){ const len = buf[mi] * 16; if(buf.length >= mi + 1 + len){
+          const txt = new TextDecoder("utf-8").decode(buf.subarray(mi + 1, mi + 1 + len)).replace(/\0+$/, "");
+          const m = txt.match(/StreamTitle='(.*?)';/);
+          return m ? metaSplit(m[1]) : null;
+        } }
+      }
+      return null;
+    }finally{ clearTimeout(to); c.abort(); }
+  },
+  async icecast(s){
+    const u = urlList[urlIdx]; if(!u || isHls(u)) return null;
+    const url = new URL(u);
+    const d = await (await metaFetch(url.origin + "/status-json.xsl")).json();
+    let src = d && d.icestats && d.icestats.source; if(!src) return null;
+    src = [].concat(src);
+    const one = src.find(x=>x.listenurl && new URL(x.listenurl, url).pathname === url.pathname) || (src.length === 1 ? src[0] : null);
+    if(!one) return null;
+    if(one.title && one.artist) return {artist:metaClean(one.artist), title:metaClean(one.title)};
+    return metaSplit(one.title || one.yp_currently_playing);
+  }
+};
+function metaStop(){ clearTimeout(metaT); metaTok++; if(meta){ meta = null; metaShow(); } }
+function metaStart(){
+  clearTimeout(metaT);
+  const s = current, tok = ++metaTok;
+  if(nowKind !== "station" || !s) return;
+  if(meta && meta.id !== s.id){ meta = null; metaShow(); }
+  const order = s._metaSrc ? [s._metaSrc] : ["soma","rf","icy","icecast"].filter(k=>!(s._metaNo || []).includes(k));
+  (async ()=>{
+    let got = null;
+    for(const k of order){
+      try{ got = await META_SRC[k](s); }catch{ got = null; }
+      if(tok !== metaTok) return;
+      if(got && got.title){ s._metaSrc = k; break; }
+      if(!s._metaSrc) (s._metaNo = s._metaNo || []).push(k);   // source inutile pour cette station : on ne la réessaie pas
+      got = null;
+    }
+    if(tok !== metaTok) return;
+    if(got && !(normTxt(got.title) === normTxt(s.name) && !got.artist)){
+      const changed = !meta || meta.id !== s.id || meta.title !== got.title || meta.artist !== got.artist;
+      meta = {id:s.id, ...got};
+      if(changed) metaShow();
+    }else if(s._metaSrc && !got){ s._metaFail = (s._metaFail || 0) + 1; if(s._metaFail > 3){ s._metaSrc = null; s._metaNo = []; s._metaFail = 0; } }
+    // aucune source : on réessaie bien plus tard (le flux de secours peut être différent)
+    const again = s._metaSrc ? 20000 : 180000;
+    if(!s._metaSrc && order.length) s._metaNo = [];
+    metaT = setTimeout(()=>{ if(tok === metaTok && (mode === "live")) metaStart(); }, again);
+  })();
+}
+const metaLine = () => meta && current && meta.id === current.id ? [meta.artist, meta.title].filter(Boolean).join(" — ") : "";
+function metaShow(){
+  updateMediaSession();
+  const line = metaLine();
+  if(current && nowKind === "station" && mode !== "paused") document.title = "▶ " + (line ? line + " · " : "") + current.name + " — Ondes";
+  const np = $("np"); if(!np || np.dataset.kind) return;
+  const el = $("npSong"), g = $("npGenre"); if(!el) return;
+  el.firstElementChild.textContent = line ? "♪ " + line : "";
+  el.style.display = line ? "" : "none";
+  if(g) g.style.display = line ? "none" : "";
+  marquee(el);
+  const k = np.querySelector(".k7line"); if(k){ k.remove(); k7Line(); }
+}
 // ---------- Écran verrouillé / casque ----------
 function updateMediaSession(){
   if(!("mediaSession" in navigator)) return;
   try{
     if(isSong()){ const a = artURL(song); navigator.mediaSession.metadata = new MediaMetadata({title:song.title, artist:song.artist, album:song.album, artwork: a ? [{src:a}] : []}); }
     else if(nowKind === "ep" && ep) navigator.mediaSession.metadata = new MediaMetadata({title:ep.title, artist:ep.show||"Podcast", album:"Ondes · podcasts", artwork: ep.art ? [{src:ep.art, sizes:"600x600"}] : []});
-    else if(current) navigator.mediaSession.metadata = new MediaMetadata({title:current.name, artist:_t(current.genre), album:_t("Ondes · web radio")});
+    else if(current){
+      const m = meta && meta.id === current.id ? meta : null;
+      navigator.mediaSession.metadata = m ? new MediaMetadata({title:m.title, artist:m.artist || current.name, album:current.name + " · Ondes"})
+                                           : new MediaMetadata({title:current.name, artist:_t(current.genre), album:_t("Ondes · web radio")});
+    }
   }catch{}
 }
 if("mediaSession" in navigator){
@@ -3377,6 +3495,7 @@ function ridgeDraw(c, P, s, trait, fond){
     c.stroke(path);                               // puis trace la crête
   }
 }
+
 let ridgeRAF = 0, ridgeS = 0, ridgeLast = 0, ridgeT = 0;
 function ridgesMount(){
   cancelAnimationFrame(ridgeRAF);
@@ -3415,7 +3534,7 @@ function k7Line(){
   if(document.body.dataset.theme !== "cassette") return;
   const np = $("np"); if(!np || np.querySelector(".k7line")) return;
   const info = np.querySelector(".np-info"); if(!info) return;
-  const txt = [...info.children].map(e=>e.textContent.trim()).filter(Boolean).join("  ·  ");
+  const txt = [...info.children].filter(e=>e.style.display !== "none").map(e=>e.textContent.trim()).filter(Boolean).join("  ·  ");
   const el = document.createElement("div"); el.className = "k7line";
   const sp = document.createElement("span"); sp.textContent = txt; el.appendChild(sp);
   np.prepend(el);
@@ -4620,6 +4739,7 @@ async function deleteTrack(t){
 
 // ---------- Lecture ----------
 async function playSong(t, queue){
+  metaStop();
   if(nowKind === "ep") savePos();
   loadToken++; killHls(); clearInterval(tick); startTime = 0;
   const token = loadToken;
