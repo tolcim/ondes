@@ -1092,6 +1092,7 @@ const I18N = {
 "Podcast au hasard": "Zufälliger Podcast",
 "Éditeurs et radios": "Verlage und Sender",
 "Recherche d'un podcast…": "Podcast wird gesucht…",
+"Pas de podcast précédent": "Kein vorheriger Podcast",
 "Podcast suivant": "Nächster Podcast",
 "Radio au hasard": "Zufälliger Sender",
 "Recherche d'une radio…": "Sender wird gesucht…",
@@ -1365,6 +1366,7 @@ const I18N = {
 "Podcast au hasard": "Random podcast",
 "Éditeurs et radios": "Publishers and stations",
 "Recherche d'un podcast…": "Finding a podcast…",
+"Pas de podcast précédent": "No previous podcast",
 "Podcast suivant": "Next podcast",
 "Radio au hasard": "Random radio",
 "Recherche d'une radio…": "Finding a station…",
@@ -1644,6 +1646,7 @@ const I18N = {
 "Podcast au hasard": "Pódcast al azar",
 "Éditeurs et radios": "Editores y radios",
 "Recherche d'un podcast…": "Buscando un pódcast…",
+"Pas de podcast précédent": "No hay podcast anterior",
 "Podcast suivant": "Siguiente pódcast",
 "Radio au hasard": "Radio al azar",
 "Recherche d'une radio…": "Buscando una radio…",
@@ -2502,7 +2505,7 @@ async function podRandom(){
       const eps = await podEpisodes(pickOne(fresh)).catch(()=>[]);
       if(!eps.length) continue;
       const e = pickOne(eps.slice(0, 12)); e.rnd = true;
-      if(nowKind === "ep" && ep && ep.rnd) rndHist.push(ep);
+      if(nowKind === "ep" && ep && !ep.local) rndHist.push(ep);   // aussi un épisode « normal » : l'appui long sur ◀◀ y revient
       if(rndHist.length > 30) rndHist.shift();
       playEpisode(e);
       if(topV().kind !== "now") push(nowView()); else render();
@@ -3378,6 +3381,17 @@ function tap(z){
   else if(z === "play") toggle();
 }
 
+// Appui long : en podcast, ▶▶ lance un autre podcast au hasard, ◀◀ revient au précédent ; ailleurs, même effet qu'un appui court
+function longPress(z){
+  if(nowKind === "ep" && ep && !ep.local){
+    click(); if(navigator.vibrate) try{ navigator.vibrate(15); }catch{}
+    if(z === "next"){ toast("🎲 " + _t("Podcast suivant")); podRandom(); }
+    else if(!podRandomPrev()) toast(_t("Pas de podcast précédent"));
+    return;
+  }
+  tap(z);
+}
+
 const wheel = $("wheel");
 function zoneAt(x, y){
   const r = wheel.getBoundingClientRect();
@@ -3402,10 +3416,15 @@ wheel.addEventListener("pointerdown", e=>{
   drag = {id:e.pointerId, cx, cy, rad:r.width/2, x0:e.clientX, y0:e.clientY, a:Math.atan2(e.clientY-cy, e.clientX-cx), acc:0, steps:0, moved:false, z};
   try{ wheel.setPointerCapture(e.pointerId); }catch{}
   pressFx(z);
+  // appui long sur ◀◀ / ▶▶ (podcast) : podcast précédent / suivant
+  if((z === "next" || z === "prev") && topV().kind !== "game"){
+    const d = drag;
+    d.lt = setTimeout(()=>{ if(drag === d && !d.moved && d.steps === 0){ d.long = true; pressFx(null); longPress(z); } }, 600);
+  }
 });
 wheel.addEventListener("pointermove", e=>{
   if(!drag || e.pointerId !== drag.id) return;
-  if(!drag.moved && Math.hypot(e.clientX-drag.x0, e.clientY-drag.y0) > 7){ drag.moved = true; pressFx(null); }
+  if(!drag.moved && Math.hypot(e.clientX-drag.x0, e.clientY-drag.y0) > 7){ drag.moved = true; pressFx(null); clearTimeout(drag.lt); }
   if(drag.z === "center") return; // le bouton central ne tourne pas
   const a = Math.atan2(e.clientY-drag.cy, e.clientX-drag.cx);
   let da = a - drag.a;
@@ -3420,8 +3439,8 @@ wheel.addEventListener("pointermove", e=>{
 });
 function endDrag(e){
   if(!drag || e.pointerId !== drag.id) return;
-  const d = drag; drag = null; pressFx(null);
-  if(e.type === "pointerup" && !d.moved && d.steps === 0) tap(d.z);
+  const d = drag; drag = null; pressFx(null); clearTimeout(d.lt);
+  if(e.type === "pointerup" && !d.moved && d.steps === 0 && !d.long) tap(d.z);
 }
 wheel.addEventListener("pointerup", endDrag);
 wheel.addEventListener("pointercancel", endDrag);
