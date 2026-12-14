@@ -981,6 +981,7 @@ const I18N = {
 "Son coupé": "Ton aus",
 "Son rétabli": "Ton an",
 "Ondes · web radio": "Ondes · Webradio",
+"Fin de la liste": "Ende der Liste",
 "Station ou genre (jazz, info, FIP…)": "Sender oder Genre (Jazz, Nachrichten, Rock…)",
 "Aucune station trouvée.": "Kein Sender gefunden.",
 "Modifier la station": "Sender bearbeiten",
@@ -1022,7 +1023,6 @@ const I18N = {
 " morceau(x) ajouté(s)": " Titel hinzugefügt",
 "Déjà dans ta musique": "Schon in deiner Musik",
 "Ce morceau n'est plus dans ta musique.": "Dieser Titel ist nicht mehr in deiner Musik.",
-"Fin de la liste": "Ende der Liste",
 "Tout écouter": "Alle abspielen",
 "Importer des morceaux…": "Titel importieren…",
 "Artistes": "Künstler",
@@ -1092,6 +1092,8 @@ const I18N = {
 "Podcast au hasard": "Zufälliger Podcast",
 "Éditeurs et radios": "Verlage und Sender",
 "Recherche d'un podcast…": "Podcast wird gesucht…",
+"Aucune liste en cours": "Keine aktuelle Liste",
+"Début de la liste": "Anfang der Liste",
 "Pas de podcast précédent": "Kein vorheriger Podcast",
 "Podcast suivant": "Nächster Podcast",
 "Radio au hasard": "Zufälliger Sender",
@@ -1258,6 +1260,7 @@ const I18N = {
 "Ce morceau ne peut pas être lu par ce navigateur.": "This browser can't play this song.",
 "Son coupé": "Muted",
 "Son rétabli": "Unmuted",
+"Fin de la liste": "End of list",
 "Station ou genre (jazz, info, FIP…)": "Station or genre (jazz, news, rock…)",
 "Aucune station trouvée.": "No station found.",
 "Modifier la station": "Edit Station",
@@ -1298,7 +1301,6 @@ const I18N = {
 " morceau(x) ajouté(s)": " song(s) added",
 "Déjà dans ta musique": "Already in your music",
 "Ce morceau n'est plus dans ta musique.": "This song is no longer in your music.",
-"Fin de la liste": "End of list",
 "Tout écouter": "Play All",
 "Importer des morceaux…": "Import Songs…",
 "Artistes": "Artists",
@@ -1366,6 +1368,8 @@ const I18N = {
 "Podcast au hasard": "Random podcast",
 "Éditeurs et radios": "Publishers and stations",
 "Recherche d'un podcast…": "Finding a podcast…",
+"Aucune liste en cours": "No current list",
+"Début de la liste": "Start of list",
 "Pas de podcast précédent": "No previous podcast",
 "Podcast suivant": "Next podcast",
 "Radio au hasard": "Random radio",
@@ -1535,6 +1539,7 @@ const I18N = {
 "Son coupé": "Silenciado",
 "Son rétabli": "Sonido activado",
 "Ondes · web radio": "Ondes · radio web",
+"Fin de la liste": "Fin de la lista",
 "Station ou genre (jazz, info, FIP…)": "Emisora o género (jazz, noticias, rock…)",
 "Aucune station trouvée.": "No se encontró ninguna emisora.",
 "Modifier la station": "Editar emisora",
@@ -1577,7 +1582,6 @@ const I18N = {
 " morceau(x) ajouté(s)": " canción(es) añadida(s)",
 "Déjà dans ta musique": "Ya está en tu música",
 "Ce morceau n'est plus dans ta musique.": "Esta canción ya no está en tu música.",
-"Fin de la liste": "Fin de la lista",
 "Tout écouter": "Escuchar todo",
 "Importer des morceaux…": "Importar canciones…",
 "Artistes": "Artistas",
@@ -1646,6 +1650,8 @@ const I18N = {
 "Podcast au hasard": "Pódcast al azar",
 "Éditeurs et radios": "Editores y radios",
 "Recherche d'un podcast…": "Buscando un pódcast…",
+"Aucune liste en cours": "No hay lista en curso",
+"Début de la liste": "Inicio de la lista",
 "Pas de podcast précédent": "No hay podcast anterior",
 "Podcast suivant": "Siguiente pódcast",
 "Radio au hasard": "Radio al azar",
@@ -2445,7 +2451,9 @@ function showView(p){
           const playingIt = nowKind === "ep" && ep && ep.url === e.url, pos = podPos[e.url];
           return {label:e.title, right: playingIt ? {t:"♪", c:"note"} : pos > 30 ? {t:"◔ "+fmtClock(pos), c:"note"} : {t:fmtDur(e.ms)},
             action:()=>{
-              const item = {url:e.url, title:e.title, date:e.date, ms:e.ms, show:sh.name, showId:sh.id, author:sh.author, art:sh.art};
+              const mk = x=>({url:x.url, title:x.title, date:x.date, ms:x.ms, show:sh.name, showId:sh.id, author:sh.author, art:sh.art});
+              const item = mk(e);
+              epQueue = sorted.map(mk);   // liste en cours, dans l'ordre affiché (date ou A → Z) : appui long ◀◀ / ▶▶
               if(!(nowKind === "ep" && ep && ep.url === e.url && !audio.paused)) playEpisode(item);
               push(nowView());
             }};
@@ -2505,7 +2513,7 @@ async function podRandom(){
       const eps = await podEpisodes(pickOne(fresh)).catch(()=>[]);
       if(!eps.length) continue;
       const e = pickOne(eps.slice(0, 12)); e.rnd = true;
-      if(nowKind === "ep" && ep && !ep.local) rndHist.push(ep);   // aussi un épisode « normal » : l'appui long sur ◀◀ y revient
+      if(nowKind === "ep" && ep && ep.rnd) rndHist.push(ep);
       if(rndHist.length > 30) rndHist.shift();
       playEpisode(e);
       if(topV().kind !== "now") push(nowView()); else render();
@@ -3381,12 +3389,22 @@ function tap(z){
   else if(z === "play") toggle();
 }
 
-// Appui long : en podcast, ▶▶ lance un autre podcast au hasard, ◀◀ revient au précédent ; ailleurs, même effet qu'un appui court
+// Appui long en podcast : ▶▶ épisode suivant / ◀◀ épisode précédent de la liste en cours.
+// En mode « Podcast au hasard », ▶▶ lance un autre podcast au hasard et ◀◀ revient au précédent. Ailleurs : comme un appui court.
+let epQueue = null;
 function longPress(z){
   if(nowKind === "ep" && ep && !ep.local){
     click(); if(navigator.vibrate) try{ navigator.vibrate(15); }catch{}
-    if(z === "next"){ toast("🎲 " + _t("Podcast suivant")); podRandom(); }
-    else if(!podRandomPrev()) toast(_t("Pas de podcast précédent"));
+    if(ep.rnd){
+      if(z === "next"){ toast("🎲 " + _t("Podcast suivant")); podRandom(); }
+      else if(!podRandomPrev()) toast(_t("Pas de podcast précédent"));
+      return;
+    }
+    const i = epQueue ? epQueue.findIndex(x=>x.url === ep.url) : -1;
+    const n = i < 0 ? null : epQueue[i + (z === "next" ? 1 : -1)];
+    if(!n){ toast(i < 0 ? _t("Aucune liste en cours") : z === "next" ? _t("Fin de la liste") : _t("Début de la liste")); return; }
+    toast((z === "next" ? "▶▶ " : "◀◀ ") + n.title);
+    playEpisode(n); render();
     return;
   }
   tap(z);
